@@ -1,0 +1,173 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['site/**', '**.md', '.github/workflows/site.yml']
+  pull_request:
+    paths-ignore: ['site/**', '**.md', '.github/workflows/site.yml']
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  linux:
+    name: Linux ${{ matrix.arch }}, PHP ${{ matrix.php }}
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.2', '8.3', '8.4', '8.5', '8.6']
+        arch: [x86_64, arm64]
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+      # Debian 12, for a glibc old enough for every current distribution.
+      - name: Build and test, NTS and ZTS
+        env:
+          PHP: ${{ matrix.php }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          for ts in nts zts; do
+            # Since PHP 8.6 the cli image is thread safe.
+            case $PHP-$ts in
+              8.[2-5]-nts) variant=cli ;;
+              *) variant=$ts ;;
+            esac
+            echo "::group::$PHP $ts"
+            docker run --rm -v "$PWD:/src:ro" -v "$PWD/dist:/out" "php:$PHP-$variant-bookworm" bash -c "
+              set -e
+              apt-get -qq update >/dev/null
+              apt-get -qq install -y libssl-dev pkg-config >/dev/null
+              /src/scripts/build-unix.sh /out/linux-$ARCH-$PHP-$ts $ts"
+            echo "::endgroup::"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: module-linux-${{ matrix.arch }}-${{ matrix.php }}
+          path: dist
+          if-no-files-found: error
+
+  # One job per architecture, as macOS machines are scarce.
+  macos:
+    name: macOS ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: arm64, runner: macos-latest }
+          - { arch: x86_64, runner: macos-15-intel }
+    runs-on: ${{ matrix.runner }}
+    env:
+      ARCH: ${{ matrix.arch }}
+      MACOSX_DEPLOYMENT_TARGET: '13.0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+      - name: Static OpenSSL
+        run: scripts/build-openssl-macos.sh "$RUNNER_TEMP/openssl"
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.2'
+          coverage: none
+      - name: Build and test, PHP 8.2
+        run: |
+          test "$(php -r 'echo PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION;')" = 8.2
+          scripts/build-unix.sh "dist/darwin-$ARCH-8.2-nts" nts "$RUNNER_TEMP/openssl"
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.3'
+          coverage: none
+      - name: Build and test, PHP 8.3
+        run: |
+          test "$(php -r 'echo PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION;')" = 8.3
+          scripts/build-unix.sh "dist/darwin-$ARCH-8.3-nts" nts "$RUNNER_TEMP/openssl"
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.4'
+          coverage: none
+      - name: Build and test, PHP 8.4
+        run: |
+          test "$(php -r 'echo PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION;')" = 8.4
+          scripts/build-unix.sh "dist/darwin-$ARCH-8.4-nts" nts "$RUNNER_TEMP/openssl"
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.5'
+          coverage: none
+      - name: Build and test, PHP 8.5
+        run: |
+          test "$(php -r 'echo PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION;')" = 8.5
+          scripts/build-unix.sh "dist/darwin-$ARCH-8.5-nts" nts "$RUNNER_TEMP/openssl"
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.6'
+          coverage: none
+      - name: Build and test, PHP 8.6
+        run: |
+          test "$(php -r 'echo PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION;')" = 8.6
+          scripts/build-unix.sh "dist/darwin-$ARCH-8.6-nts" nts "$RUNNER_TEMP/openssl"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: module-darwin-${{ matrix.arch }}
+          path: dist
+          if-no-files-found: error
+
+  windows:
+    name: Windows x64, PHP ${{ matrix.php }} ${{ matrix.ts }}
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.2', '8.3', '8.4', '8.5', '8.6']
+        ts: [nts, ts]
+        include:
+          - { php: '8.2', vs: vs16 }
+          - { php: '8.3', vs: vs16 }
+          - { php: '8.4', vs: vs17 }
+          - { php: '8.5', vs: vs17 }
+          - { php: '8.6', vs: vs18 }
+    runs-on: ${{ matrix.vs == 'vs18' && 'windows-2025-vs2026' || 'windows-2022' }}
+    env:
+      artifact-naming-scheme: pecl
+    steps:
+      - name: Keep line endings
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: php/php-windows-builder/extension@227d3cb94e4fd9e9ab9459020df2394ee9a00eb4 # 1.10.0
+        with:
+          php-version: ${{ matrix.php }}
+          arch: x64
+          ts: ${{ matrix.ts }}
+          args: --enable-pdo-4d
+          libs: openssl
+          # The defaults, and where to find the extensions that some tests need.
+          test-runner-args: >-
+            -d extension_dir=php-bin\ext -d open_basedir= -d output_buffering=0 -q --offline
+            --show-diff --set-timeout 120 -g FAIL,XFAIL,BORK,WARN,LEAK,SKIP
+      - name: Stage the module
+        shell: pwsh
+        run: |
+          $zip = Get-ChildItem artifacts -Filter 'php_pdo_4d-*.zip' | Select-Object -First 1
+          Expand-Archive $zip.FullName unpacked
+          Get-ChildItem unpacked
+          $stage = 'dist/windows-${{ matrix.php }}-${{ matrix.ts }}-${{ matrix.vs }}'
+          New-Item -ItemType Directory $stage | Out-Null
+          Copy-Item unpacked/php_pdo_4d.dll $stage
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: module-windows-${{ matrix.php }}-${{ matrix.ts }}
+          path: dist
+          if-no-files-found: error

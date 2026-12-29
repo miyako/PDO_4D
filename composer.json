@@ -1,0 +1,36 @@
+{
+	"name": "miyako/pdo_4d",
+	"type": "php-ext",
+	"description": "PDO driver for the 4D SQL server",
+	"keywords": ["4d", "pdo", "sql", "database", "extension"],
+	"homepage": "https://miyako.github.io/PDO_4D/",
+	"license": "MIT",
+	"support": {
+		"issues": "https://github.com/miyako/PDO_4D/issues",
+		"source": "https://github.com/miyako/PDO_4D"
+	},
+	"require": {
+		"php": ">=8.1,<8.7",
+		"ext-pdo": "*"
+	},
+	"suggest": {
+		"ext-mbstring": "For character sets other than UTF-8"
+	},
+	"replace": {
+		"ext-pdo_4d": "*"
+	},
+	"php-ext": {
+		"extension-name": "pdo_4d",
+		"priority": 80,
+		"support-zts": true,
+		"support-nts": true,
+		"download-url-method": ["pre-packaged-binary", "pre-packaged-source"],
+		"configure-options": [
+			{
+				"name": "with-pdo-4d-openssl",
+				"description": "OpenSSL prefix with static libraries, or no to build without TLS",
+				"needs-value": true
+			}
+		]
+	}
+}
