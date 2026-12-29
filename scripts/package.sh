@@ -26,6 +26,9 @@ for directory in "$stage"/*/; do
 	rm -rf "$work/zip"
 	mkdir "$work/zip"
 	cp "$directory/$file" "$root/LICENSE" "$root/THIRD_PARTY_NOTICES.md" "$work/zip/"
+	if [ "$os" = windows ]; then
+		cp "$directory/$file" "$work/zip/$name.dll" # where PIE expects it
+	fi
 	(cd "$work/zip" && zip -qX "$output/$name.zip" ./*)
 done
 

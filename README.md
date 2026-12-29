@@ -36,7 +36,8 @@ which one you need.
 
 Put `pdo_4d.so` or `php_pdo_4d.dll` into the directory that
 `php -r 'echo ini_get("extension_dir");'` prints, and enable it in `php.ini`
-after `pdo`:
+after `pdo`. (The Windows archives hold the same DLL a second time under a long
+name, for the PIE installer; you do not need it.)
 
 ```ini
 extension=pdo_4d
