@@ -15,7 +15,7 @@ foreach ($statement as $row) {
 ```
 
 This is a new implementation, on top of [SQLlib_4D](https://github.com/miyako/SQLlib_4D),
-of the driver that Alexandre Morgaut, Sergiy Tekmikov, Laurent Esnault and
+of the driver that Alexandre Morgaut, Sergiy Temnikov, Laurent Esnault and
 Stephane Planquart published [on PECL in 2009](https://pecl.php.net/package/PDO_4D)
 for PHP 5.
 
