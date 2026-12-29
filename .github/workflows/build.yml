@@ -38,13 +38,17 @@ jobs:
         run: |
           set -euo pipefail
           for ts in nts zts; do
-            suffix=$([ "$ts" = nts ] && echo cli || echo zts)
+            # Since PHP 8.6 the cli image is thread safe.
+            case $PHP-$ts in
+              8.[2-5]-nts) variant=cli ;;
+              *) variant=$ts ;;
+            esac
             echo "::group::$PHP $ts"
-            docker run --rm -v "$PWD:/src:ro" -v "$PWD/dist:/out" "php:$PHP-$suffix-bookworm" bash -c "
+            docker run --rm -v "$PWD:/src:ro" -v "$PWD/dist:/out" "php:$PHP-$variant-bookworm" bash -c "
               set -e
               apt-get -qq update >/dev/null
               apt-get -qq install -y libssl-dev pkg-config >/dev/null
-              /src/scripts/build-unix.sh /out/linux-$ARCH-$PHP-$ts"
+              /src/scripts/build-unix.sh /out/linux-$ARCH-$PHP-$ts $ts"
             echo "::endgroup::"
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -80,7 +84,7 @@ jobs:
       - name: Build and test, PHP 8.2
         run: |
           test "$(php -r 'echo PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION;')" = 8.2
-          scripts/build-unix.sh "dist/darwin-$ARCH-8.2-nts" "$RUNNER_TEMP/openssl"
+          scripts/build-unix.sh "dist/darwin-$ARCH-8.2-nts" nts "$RUNNER_TEMP/openssl"
       - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: '8.3'
@@ -88,7 +92,7 @@ jobs:
       - name: Build and test, PHP 8.3
         run: |
           test "$(php -r 'echo PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION;')" = 8.3
-          scripts/build-unix.sh "dist/darwin-$ARCH-8.3-nts" "$RUNNER_TEMP/openssl"
+          scripts/build-unix.sh "dist/darwin-$ARCH-8.3-nts" nts "$RUNNER_TEMP/openssl"
       - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: '8.4'
@@ -96,7 +100,7 @@ jobs:
       - name: Build and test, PHP 8.4
         run: |
           test "$(php -r 'echo PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION;')" = 8.4
-          scripts/build-unix.sh "dist/darwin-$ARCH-8.4-nts" "$RUNNER_TEMP/openssl"
+          scripts/build-unix.sh "dist/darwin-$ARCH-8.4-nts" nts "$RUNNER_TEMP/openssl"
       - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: '8.5'
@@ -104,7 +108,7 @@ jobs:
       - name: Build and test, PHP 8.5
         run: |
           test "$(php -r 'echo PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION;')" = 8.5
-          scripts/build-unix.sh "dist/darwin-$ARCH-8.5-nts" "$RUNNER_TEMP/openssl"
+          scripts/build-unix.sh "dist/darwin-$ARCH-8.5-nts" nts "$RUNNER_TEMP/openssl"
       - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: '8.6'
@@ -112,7 +116,7 @@ jobs:
       - name: Build and test, PHP 8.6
         run: |
           test "$(php -r 'echo PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION;')" = 8.6
-          scripts/build-unix.sh "dist/darwin-$ARCH-8.6-nts" "$RUNNER_TEMP/openssl"
+          scripts/build-unix.sh "dist/darwin-$ARCH-8.6-nts" nts "$RUNNER_TEMP/openssl"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: module-darwin-${{ matrix.arch }}

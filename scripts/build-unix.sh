@@ -1,16 +1,24 @@
 #!/bin/bash
 # Builds, tests and stages pdo_4d.so for the PHP whose phpize is on the PATH.
 #
-#   scripts/build-unix.sh OUTPUT_DIR [OPENSSL_PREFIX]
+#   scripts/build-unix.sh OUTPUT_DIR nts|zts [OPENSSL_PREFIX]
 #
+# Fails if PHP is not of the kind named, so that no module gets the wrong label.
 # With OPENSSL_PREFIX its static libraries are linked in; otherwise the
 # system's OpenSSL is used. Works in a copy, so the checkout stays clean.
 set -euo pipefail
 output=$1
-openssl=${2:-yes}
+kind=$2
+openssl=${3:-yes}
 source=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+
+actual=$(php -n -r 'echo PHP_ZTS ? "zts" : "nts";')
+if [ "$actual" != "$kind" ]; then
+	echo "this PHP is $actual, not $kind" >&2
+	exit 1
+fi
 
 mkdir -p "$output"
 output=$(cd "$output" && pwd)
