@@ -1,0 +1,53 @@
+---
+title: Query a 4D database from today's PHP
+description: PDO_4D is a PDO driver for the SQL server built into 4D, for PHP 8.2 to 8.6 on macOS, Windows and Linux.
+template: splash
+hero:
+  title: PDO_4D
+---
+
+## It behaves like the drivers you know
+
+<div class="pair">
+<div>
+
+4D is strict: it refuses NULL parameters, and comparing a number with text is an
+error. PDO, on the other hand, turns everything you pass to `execute()` into
+text. PDO_4D recovers the original types, so ordinary code just works.
+
+Numbers, booleans and NULL come back as such, and dates in a form that
+`new DateTime()` reads.
+
+</div>
+<div>
+
+```php
+$add = $db->prepare('INSERT INTO Orders
+    (ID, paid, total, shipped, note)
+    VALUES (?, ?, ?, ?, ?)');
+$add->execute([7, true, 99.5, '2024-02-29', null]);
+```
+
+</div>
+</div>
+
+## What is in it
+
+| | |
+| --- | --- |
+| **Large results** | Fetched page by page, with several open at once |
+| **Encryption** | TLS, up to full verification of the server's certificate |
+| **No endless waits** | Separate time limits for connecting and for answers |
+| **Useful errors** | An SQLSTATE next to 4D's own number, with what it means |
+| **PDO's own features** | Transactions, persistent connections, `Pdo\Fourd` on PHP 8.4 |
+| **Tested against 4D** | The tests replay conversations recorded with 4D 21 |
+
+## From 2009 to now
+
+Alexandre Morgaut, Sergiy Tekmikov, Laurent Esnault and Stephane Planquart
+published the first PDO_4D [on PECL](https://pecl.php.net/package/PDO_4D) for
+PHP 5. This is a new implementation, on top of
+[SQLlib_4D](https://github.com/miyako/SQLlib_4D), that keeps the DSN and the
+constants. [What changed](/PDO_4D/migrating/) fits on a page.
+
+It is free, under the MIT License.
