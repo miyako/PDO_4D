@@ -16,7 +16,13 @@ if test "$PHP_PDO_4D" != "no"; then
   PHP_CHECK_PDO_INCLUDES
 
   pdo_4d_lib=third_party/SQLlib_4D/lib4d_sql
-  if test ! -f "$abs_srcdir/$pdo_4d_lib/fourd.h" && test ! -f "$ext_srcdir/$pdo_4d_lib/fourd.h"; then
+  dnl The extension is either built with phpize or as a part of PHP.
+  if test -f "$abs_srcdir/pdo_4d.map"; then
+    pdo_4d_srcdir=$abs_srcdir
+  else
+    pdo_4d_srcdir=$abs_srcdir/ext/pdo_4d
+  fi
+  if test ! -f "$pdo_4d_srcdir/$pdo_4d_lib/fourd.h"; then
     AC_MSG_ERROR([$pdo_4d_lib is missing; run: git submodule update --init])
   fi
   pdo_4d_defs="-DZEND_ENABLE_STATIC_TSRMLS_CACHE=1"
@@ -43,7 +49,7 @@ if test "$PHP_PDO_4D" != "no"; then
       *darwin*)
         PDO_4D_SHARED_LIBADD="$PDO_4D_SHARED_LIBADD -Wl,-exported_symbol,_get_module" ;;
       *linux*|*bsd*)
-        PDO_4D_SHARED_LIBADD="$PDO_4D_SHARED_LIBADD -Wl,--version-script=$ext_srcdir/pdo_4d.map" ;;
+        PDO_4D_SHARED_LIBADD="$PDO_4D_SHARED_LIBADD -Wl,--version-script=$pdo_4d_srcdir/pdo_4d.map" ;;
     esac
   fi
   PHP_SUBST([PDO_4D_SHARED_LIBADD])
