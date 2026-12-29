@@ -1,7 +1,8 @@
 ---
 import fs from 'node:fs';
 import path from 'node:path';
-const version = fs.readFileSync(path.resolve('../php_pdo_4d.h'), 'utf8').match(/PHP_PDO_4D_VERSION "([^"]+)"/)![1];
+/* The source can be ahead of the downloads. */
+const version = process.env.RELEASED_VERSION || fs.readFileSync(path.resolve('../php_pdo_4d.h'), 'utf8').match(/PHP_PDO_4D_VERSION "([^"]+)"/)![1];
 const release = 'https://github.com/miyako/PDO_4D/releases';
 const php = ['8.6', '8.5', '8.4', '8.3', '8.2'];
 ---

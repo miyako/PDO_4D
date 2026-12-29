@@ -340,6 +340,15 @@ static bool bind_value(FOURD_STATEMENT *request, unsigned int index, const value
 	}
 }
 
+static void close_result(pdo_4d_stmt *S)
+{
+	if (S->result) {
+		pdo_4d_close_on_server(S->H, S->result);
+		fourd_free_result(S->result);
+		S->result = NULL;
+	}
+}
+
 static bool send_statement(pdo_stmt_t *stmt, const parameter *params, bool alternates)
 {
 	pdo_4d_stmt *S = (pdo_4d_stmt *)stmt->driver_data;
@@ -351,6 +360,7 @@ static bool send_statement(pdo_stmt_t *stmt, const parameter *params, bool alter
 	unsigned int bound = 0;
 	uint32_t i;
 	bool ok = true;
+	pdo_4d_guard guard;
 
 #define VALUE_OF(i) (alternates && params[i].has_alternate ? &params[i].alternate : &params[i].first)
 	for (i = 0; i < S->scan.count; i++) {
@@ -369,7 +379,6 @@ static bool send_statement(pdo_stmt_t *stmt, const parameter *params, bool alter
 	memcpy(out, in + done, ZSTR_LEN(S->sql) - done + 1);
 
 	request = fourd_prepare_statement(S->H->server, ZSTR_VAL(sql));
-	zend_string_release(sql);
 	for (i = 0; request && ok && i < S->scan.count; i++) {
 		if (VALUE_OF(i)->kind != VALUE_NULL) {
 			ok = bind_value(request, bound++, VALUE_OF(i));
@@ -378,15 +387,25 @@ static bool send_statement(pdo_stmt_t *stmt, const parameter *params, bool alter
 #undef VALUE_OF
 	if (!request || !ok) {
 		fourd_free_statement(request);
+		zend_string_release(sql);
 		return statement_failed(stmt, "HY000", "A parameter value is too large");
 	}
-	S->result = fourd_exec_statement(request);
-	fourd_free_statement(request);
-	if (!S->result) {
-		pdo_4d_server_error(stmt->dbh, stmt);
-		return false;
+	ok = pdo_4d_guard_begin(stmt->dbh, stmt, ZSTR_VAL(sql), &guard);
+	zend_string_release(sql);
+	if (ok) {
+		S->result = fourd_exec_statement(request);
+		if (S->result) {
+			S->affected = (zend_long)fourd_affected_rows(S->H->server);
+		} else {
+			pdo_4d_server_error(stmt->dbh, stmt);
+		}
+		ok = pdo_4d_guard_end(stmt->dbh, stmt, guard, S->result != NULL);
+		if (!ok) {
+			close_result(S);
+		}
 	}
-	return true;
+	fourd_free_statement(request);
+	return ok;
 }
 
 static bool is_type_error(zend_long code)
@@ -397,15 +416,6 @@ static bool is_type_error(zend_long code)
 /* ------------------------------------------------------------------------ */
 /* Statement methods                                                        */
 /* ------------------------------------------------------------------------ */
-
-static void close_result(pdo_4d_stmt *S)
-{
-	if (S->result) {
-		pdo_4d_close_on_server(S->H, S->result);
-		fourd_free_result(S->result);
-		S->result = NULL;
-	}
-}
 
 static bool all_rows_buffered(const FOURD_RESULT *result)
 {
@@ -492,7 +502,7 @@ static int pdo_4d_stmt_execute(pdo_stmt_t *stmt)
 			pdo_4d_close_on_server(S->H, S->result);
 		}
 	} else {
-		stmt->row_count = (zend_long)fourd_affected_rows(S->H->server);
+		stmt->row_count = S->affected;
 		php_pdo_stmt_set_column_count(stmt, 0);
 		close_result(S);
 	}

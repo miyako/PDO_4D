@@ -22,6 +22,7 @@ export default defineConfig({
         { label: 'Connect', slug: 'connecting' },
         { label: 'Types and parameters', slug: 'types' },
         { label: "4D's SQL", slug: 'sql' },
+        { label: 'Transactions', slug: 'transactions' },
         { label: 'Errors', slug: 'errors' },
         { label: 'Coming from 0.3', slug: 'migrating' },
       ],
