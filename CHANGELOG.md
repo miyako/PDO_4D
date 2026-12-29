@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.0.1
+
+**Update if you use transactions.** With 1.0.0 data could be stored for good
+although `rollBack()` was called.
+
+- When a statement fails, 4D usually ends the transaction without saying so.
+  Whatever followed was stored at once, `rollBack()` succeeded without undoing
+  it, and what had come before was lost even after `commit()`. This could also
+  happen without a visible error, when the driver sent a statement a second time
+  with converted values. Now an error undoes only the statement that failed; the
+  transaction goes on until `commit()` or `rollBack()`. The price is two more
+  short requests for each statement in a transaction after the first. See
+  [Transactions](https://github.com/miyako/PDO_4D#transactions).
+- [SQLlib_4D](https://github.com/miyako/SQLlib_4D) 2.0.1. Logging in is subject
+  to the connect timeout; an error in a row, such as a division by zero, no
+  longer costs the connection; `verify_full` works with IP addresses.
+
 ## 1.0.0
 
 A new driver, written from scratch for PHP 8.1 to 8.6 on top of

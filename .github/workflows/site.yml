@@ -3,8 +3,9 @@ name: Site
 on:
   push:
     branches: [main]
-    paths: ['site/**', 'php_pdo_4d.h', '.github/workflows/site.yml']
+    paths: ['site/**', '.github/workflows/site.yml']
   workflow_dispatch:
+  workflow_call: # by release.yml, for the download links
 
 permissions:
   contents: read
@@ -27,7 +28,13 @@ jobs:
         with:
           node-version: 24
       - run: npm ci
-      - run: npm run build
+      - name: Build, with links to the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          RELEASED_VERSION=${tag#v} npm run build
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: site/dist

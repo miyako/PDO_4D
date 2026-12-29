@@ -131,3 +131,34 @@ void pdo_4d_scan_free(pdo_4d_scan *scan)
 	}
 	memset(scan, 0, sizeof(*scan));
 }
+
+bool pdo_4d_controls_transaction(const char *sql)
+{
+	static const char *const words[] = {"START", "COMMIT", "ROLLBACK"};
+	size_t i;
+
+	while (true) {
+		if (isspace((unsigned char)*sql)) {
+			sql++;
+		} else if (sql[0] == '-' && sql[1] == '-') {
+			sql += strcspn(sql, "\r\n");
+		} else if (sql[0] == '/' && sql[1] == '*') {
+			const char *end = strstr(sql + 2, "*/");
+
+			if (!end) {
+				return false;
+			}
+			sql = end + 2;
+		} else {
+			break;
+		}
+	}
+	for (i = 0; i < sizeof(words) / sizeof(words[0]); i++) {
+		size_t length = strlen(words[i]);
+
+		if (strncasecmp(sql, words[i], length) == 0 && !is_name_char(sql[length])) {
+			return true;
+		}
+	}
+	return false;
+}

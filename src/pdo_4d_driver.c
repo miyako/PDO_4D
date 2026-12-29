@@ -294,19 +294,18 @@ static bool pdo_4d_handle_preparer(pdo_dbh_t *dbh, zend_string *sql, pdo_stmt_t 
 	return true;
 }
 
-static zend_long run_statement(pdo_dbh_t *dbh, const char *sql)
+static zend_long run_statement(pdo_dbh_t *dbh, pdo_stmt_t *stmt, const char *sql)
 {
 	pdo_4d_dbh *H = (pdo_4d_dbh *)dbh->driver_data;
 	FOURD_RESULT *result;
 	zend_long affected = 0;
 
-	if (!pdo_4d_check_connected(dbh, NULL)) {
+	if (!pdo_4d_check_connected(dbh, stmt)) {
 		return -1;
 	}
-	/* Not fourd_exec(): it would leave the statement open on the server. */
 	result = fourd_query(H->server, sql);
 	if (!result) {
-		pdo_4d_server_error(dbh, NULL);
+		pdo_4d_server_error(dbh, stmt);
 		return -1;
 	}
 	if (result->resultType == UPDATE_COUNT) {
@@ -315,6 +314,79 @@ static zend_long run_statement(pdo_dbh_t *dbh, const char *sql)
 	pdo_4d_close_on_server(H, result);
 	fourd_free_result(result);
 	return affected < 0 ? 0 : affected;
+}
+
+/*
+ * When a statement fails, 4D usually rolls back the innermost transaction and
+ * ends it without a word. What follows would be stored at once, and ROLLBACK
+ * would have nothing left to undo. So a transaction of its own goes around each
+ * statement, and an error costs no more than that one.
+ *
+ * Not every error ends it: a statement that cannot be parsed (1301) does not,
+ * and neither does an error in a row, whose number can be the same as that of
+ * an error that does. There is no way to ask. But a COMMIT or ROLLBACK too many
+ * is harmless, so the doubtful ones are counted and settled with the last.
+ *
+ * As long as nothing has succeeded there is nothing to lose, and the statement
+ * goes without; if it fails, the transaction is started anew.
+ */
+bool pdo_4d_guard_begin(pdo_dbh_t *dbh, pdo_stmt_t *stmt, const char *sql, pdo_4d_guard *guard)
+{
+	pdo_4d_dbh *H = (pdo_4d_dbh *)dbh->driver_data;
+
+	*guard = PDO_4D_GUARD_NONE;
+	if (!dbh->in_txn || pdo_4d_controls_transaction(sql)) {
+		return true;
+	}
+	if (!H->has_work) {
+		*guard = PDO_4D_GUARD_FIRST;
+		return true;
+	}
+	*guard = PDO_4D_GUARD_NESTED;
+	return run_statement(dbh, stmt, "START TRANSACTION") >= 0;
+}
+
+bool pdo_4d_guard_end(pdo_dbh_t *dbh, pdo_stmt_t *stmt, pdo_4d_guard guard, bool ok)
+{
+	pdo_4d_dbh *H = (pdo_4d_dbh *)dbh->driver_data;
+
+	if (guard == PDO_4D_GUARD_NONE) {
+		return ok;
+	}
+	if (ok) {
+		H->has_work = true;
+		return guard == PDO_4D_GUARD_FIRST || run_statement(dbh, stmt, "COMMIT TRANSACTION") >= 0;
+	}
+	H->unsettled++;
+	if (guard == PDO_4D_GUARD_FIRST && H->server->connected) {
+		/* The error to report is the statement's. */
+		FOURD_RESULT *result = fourd_query(H->server, "START TRANSACTION");
+
+		if (result) {
+			pdo_4d_close_on_server(H, result);
+			fourd_free_result(result);
+		} else {
+			drop_connection(H->server); /* rather than go on without a transaction */
+		}
+	}
+	return false;
+}
+
+static bool end_transaction(pdo_dbh_t *dbh, const char *sql)
+{
+	pdo_4d_dbh *H = (pdo_4d_dbh *)dbh->driver_data;
+
+	pdo_4d_clear_error(dbh, NULL);
+	for (; H->unsettled > 0; H->unsettled--) {
+		if (run_statement(dbh, NULL, sql) < 0) {
+			return false;
+		}
+	}
+	if (run_statement(dbh, NULL, sql) < 0) {
+		return false;
+	}
+	H->has_work = false;
+	return true;
 }
 
 static zend_long pdo_4d_handle_doer(pdo_dbh_t *dbh, const zend_string *sql)
@@ -333,7 +405,14 @@ static zend_long pdo_4d_handle_doer(pdo_dbh_t *dbh, const zend_string *sql)
 	if (scan.error) {
 		pdo_4d_set_error(dbh, NULL, scan.sqlstate, 0, scan.error);
 	} else {
-		affected = run_statement(dbh, ZSTR_VAL(utf8));
+		pdo_4d_guard guard;
+
+		if (pdo_4d_guard_begin(dbh, NULL, ZSTR_VAL(utf8), &guard)) {
+			affected = run_statement(dbh, NULL, ZSTR_VAL(utf8));
+			if (!pdo_4d_guard_end(dbh, NULL, guard, affected >= 0)) {
+				affected = -1;
+			}
+		}
 	}
 	pdo_4d_scan_free(&scan);
 	zend_string_release(utf8);
@@ -384,20 +463,22 @@ static zend_string *pdo_4d_handle_quoter(pdo_dbh_t *dbh, const zend_string *unqu
 
 static bool pdo_4d_handle_begin(pdo_dbh_t *dbh)
 {
+	pdo_4d_dbh *H = (pdo_4d_dbh *)dbh->driver_data;
+
 	pdo_4d_clear_error(dbh, NULL);
-	return run_statement(dbh, "START TRANSACTION") >= 0;
+	H->has_work = false;
+	H->unsettled = 0;
+	return run_statement(dbh, NULL, "START TRANSACTION") >= 0;
 }
 
 static bool pdo_4d_handle_commit(pdo_dbh_t *dbh)
 {
-	pdo_4d_clear_error(dbh, NULL);
-	return run_statement(dbh, "COMMIT TRANSACTION") >= 0;
+	return end_transaction(dbh, "COMMIT TRANSACTION");
 }
 
 static bool pdo_4d_handle_rollback(pdo_dbh_t *dbh)
 {
-	pdo_4d_clear_error(dbh, NULL);
-	return run_statement(dbh, "ROLLBACK TRANSACTION") >= 0;
+	return end_transaction(dbh, "ROLLBACK TRANSACTION");
 }
 
 static void apply_read_timeout(pdo_4d_dbh *H)

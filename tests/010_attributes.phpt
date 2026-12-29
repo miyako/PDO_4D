@@ -29,7 +29,7 @@ var_dump($db->query('SELECT ID FROM Types WHERE ID = 1')->fetchColumn());
 ?>
 --EXPECT--
 ATTR_DRIVER_NAME "4D"
-ATTR_CLIENT_VERSION "lib4d_sql 2.0.0"
+ATTR_CLIENT_VERSION "lib4d_sql 2.0.1"
 ATTR_CONNECTION_STATUS "Connected"
 ATTR_EMULATE_PREPARES false
 ATTR_AUTOCOMMIT true
