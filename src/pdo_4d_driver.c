@@ -678,6 +678,13 @@ static bool set_image_types(pdo_dbh_t *dbh, pdo_4d_dbh *H, const char *types)
 	return true;
 }
 
+/* A thread-safe PHP has a working directory of its own, which OpenSSL does not
+ * know about. */
+static const char *absolute_path(const char *path, char *buffer)
+{
+	return path && *path ? expand_filepath(path, buffer) : NULL;
+}
+
 static bool connect_with(pdo_dbh_t *dbh, pdo_4d_dbh *H, struct pdo_data_src_parser *vars,
 	zval *driver_options)
 {
@@ -689,6 +696,7 @@ static bool connect_with(pdo_dbh_t *dbh, pdo_4d_dbh *H, struct pdo_data_src_pars
 	const char *ca = vars[DSN_SSL_CA].optval;
 	const char *cert = vars[DSN_SSL_CERT].optval;
 	const char *key = vars[DSN_SSL_KEY].optval;
+	char ca_path[MAXPATHLEN], cert_path[MAXPATHLEN], key_path[MAXPATHLEN];
 	zend_string *image_types;
 	bool valid;
 	int i;
@@ -721,14 +729,16 @@ static bool connect_with(pdo_dbh_t *dbh, pdo_4d_dbh *H, struct pdo_data_src_pars
 	if (*cert && !*key) {
 		key = cert;
 	}
-	if (options.tls_mode != FOURD_TLS_DISABLED
-			&& ((ca && *ca && php_check_open_basedir(ca)) || (*cert && php_check_open_basedir(cert))
-				|| (*key && php_check_open_basedir(key)))) {
-		return connect_failed(dbh, "HY000", 0, "A certificate file is outside open_basedir");
+	if (options.tls_mode != FOURD_TLS_DISABLED) {
+		options.tls_ca_file = absolute_path(ca, ca_path);
+		options.tls_cert_file = absolute_path(cert, cert_path);
+		options.tls_key_file = *cert ? absolute_path(key, key_path) : NULL;
+		if ((options.tls_ca_file && php_check_open_basedir(options.tls_ca_file))
+				|| (options.tls_cert_file && php_check_open_basedir(options.tls_cert_file))
+				|| (options.tls_key_file && php_check_open_basedir(options.tls_key_file))) {
+			return connect_failed(dbh, "HY000", 0, "A certificate file is outside open_basedir");
+		}
 	}
-	options.tls_ca_file = ca && *ca ? ca : NULL;
-	options.tls_cert_file = *cert ? cert : NULL;
-	options.tls_key_file = *cert ? key : NULL;
 	options.tls_hostname = *vars[DSN_SSL_HOSTNAME].optval ? vars[DSN_SSL_HOSTNAME].optval : NULL;
 	options.connect_timeout_ms = (unsigned int)seconds * 1000;
 	options.fetch_page_size = (unsigned int)H->page_size;
