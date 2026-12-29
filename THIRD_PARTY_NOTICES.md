@@ -5,7 +5,7 @@ contain the following.
 
 ## lib4d_sql (SQLlib_4D)
 
-Copyright (C) 2009 4D SAS, by Sergiy Tekmikov, Laurent Esnault, Alexandre
+Copyright (C) 2009 4D SAS, by Sergiy Temnikov, Laurent Esnault, Alexandre
 Morgaut and Stephane Planquart; maintained by the SQLlib_4D contributors.
 https://github.com/miyako/SQLlib_4D
 
