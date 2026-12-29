@@ -3,10 +3,7 @@ Other character sets, through mbstring
 --EXTENSIONS--
 pdo
 pdo_4d
---SKIPIF--
-<?php
-if (!extension_loaded('mbstring')) die('skip needs mbstring');
-?>
+mbstring
 --FILE--
 <?php
 require __DIR__ . '/helper.inc';

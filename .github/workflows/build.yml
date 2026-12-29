@@ -132,6 +132,10 @@ jobs:
           ts: ${{ matrix.ts }}
           args: --enable-pdo-4d
           libs: openssl
+          # The defaults, and where to find the extensions that some tests need.
+          test-runner-args: >-
+            -d extension_dir=php-bin\ext -d open_basedir= -d output_buffering=0 -q --offline
+            --show-diff --set-timeout 120 -g FAIL,XFAIL,BORK,WARN,LEAK,SKIP
       - name: Stage the module
         shell: pwsh
         run: |
