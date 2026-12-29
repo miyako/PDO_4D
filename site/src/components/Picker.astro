@@ -1,0 +1,63 @@
+---
+import fs from 'node:fs';
+import path from 'node:path';
+const version = fs.readFileSync(path.resolve('../php_pdo_4d.h'), 'utf8').match(/PHP_PDO_4D_VERSION "([^"]+)"/)![1];
+const release = 'https://github.com/miyako/PDO_4D/releases';
+const php = ['8.6', '8.5', '8.4', '8.3', '8.2'];
+---
+<form class="picker not-content" data-version={version}>
+  <label>System
+    <select id="p-os">
+      <option value="mac-arm64">macOS, Apple silicon</option>
+      <option value="mac-x86_64">macOS, Intel</option>
+      <option value="win">Windows, x64</option>
+      <option value="linux-x86_64">Linux, x86_64</option>
+      <option value="linux-arm64">Linux, arm64</option>
+    </select>
+  </label>
+  <label>PHP
+    <select id="p-php">{php.map((v) => <option selected={v === '8.4'}>{v}</option>)}</select>
+  </label>
+  <label>Thread safety
+    <select id="p-ts"><option value="nts">Non thread safe</option><option value="ts">Thread safe</option></select>
+  </label>
+  <p><a id="p-link" href={`${release}/latest`}>Go to the latest release</a></p>
+  <p id="p-note" aria-live="polite"></p>
+</form>
+<script>
+  const form = document.querySelector<HTMLFormElement>('.picker')!;
+  const get = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const os = get<HTMLSelectElement>('p-os'), php = get<HTMLSelectElement>('p-php'), ts = get<HTMLSelectElement>('p-ts');
+  const link = get<HTMLAnchorElement>('p-link'), note = get('p-note');
+  const version = form.dataset.version!;
+  if (/Windows/.test(navigator.userAgent)) os.value = 'win';
+  else if (/Linux/.test(navigator.userAgent)) os.value = 'linux-x86_64';
+  function show() {
+    const [system, arch] = os.value.split('-');
+    const mac = system === 'mac';
+    ts.disabled = mac;
+    if (mac) ts.value = 'nts';
+    const vs = php.value < '8.4' ? 'vs16' : php.value < '8.6' ? 'vs17' : 'vs18';
+    const safety = system === 'linux' && ts.value === 'ts' ? 'zts' : ts.value;
+    const file = system === 'win'
+      ? `php_pdo_4d-${version}-${php.value}-${safety}-${vs}-x86_64.zip`
+      : `php_pdo_4d-${version}_php${php.value}-${arch}-${mac ? 'darwin-bsdlibc' : 'linux-glibc'}-${safety}.zip`;
+    link.href = `https://github.com/miyako/PDO_4D/releases/download/v${version}/${file}`;
+    link.textContent = `Download ${file}`;
+    note.textContent = mac ? 'Signed and notarized. macOS 13 or later; the usual PHP on a Mac is not thread safe.'
+      : system === 'win' ? 'Signed. Uses the OpenSSL libraries that come with PHP.'
+      : 'Needs glibc 2.36 and OpenSSL 3: Debian 12, Ubuntu 24.04, RHEL 10 or later. The official Docker image php:8.6-cli is thread safe; earlier ones are not.';
+  }
+  form.addEventListener('change', show);
+  form.addEventListener('submit', (e) => e.preventDefault());
+  show();
+</script>
+<style>
+  .picker { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: 1rem; margin-block: 1.5rem; padding: 1.4rem; border-radius: 0.7rem; background: var(--sl-color-accent-low); }
+  label { display: grid; gap: 0.35rem; font-size: 0.9rem; color: var(--sl-color-white); }
+  select { min-height: 44px; font: inherit; font-size: 1rem; padding-inline: 0.7rem; border: 1px solid var(--sl-color-gray-4); border-radius: 0.4rem; background: var(--sl-color-bg); color: var(--sl-color-white); }
+  select:disabled { opacity: 0.6; }
+  p { grid-column: 1 / -1; margin: 0; }
+  #p-link { display: inline-block; padding: 0.75rem 1.2rem; border-radius: 0.5rem; background: #ff7a59; color: #2a0f06; font-weight: 650; text-decoration: none; overflow-wrap: anywhere; }
+  #p-link:focus-visible, select:focus-visible { outline: 3px solid var(--sl-color-accent); outline-offset: 2px; }
+</style>

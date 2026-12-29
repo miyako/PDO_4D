@@ -1,0 +1,56 @@
+---
+title: Install
+description: Download the PDO_4D module for your PHP, or build it.
+---
+import Picker from '../../components/Picker.astro';
+
+<Picker />
+
+`php -i` says which one you need: look for *PHP Version*, *Architecture* and
+*Thread Safety*. All files, with their checksums, are on the
+[releases page](https://github.com/miyako/PDO_4D/releases).
+
+1. Unpack the archive and put `pdo_4d.so` or `php_pdo_4d.dll` into the directory
+   that this prints:
+
+   ```sh
+   php -r 'echo ini_get("extension_dir");'
+   ```
+
+2. Enable it in `php.ini`, after `pdo`:
+
+   ```ini
+   extension=pdo_4d
+   ```
+
+3. Check:
+
+   ```sh
+   php --ri pdo_4d
+   ```
+
+## Check the signatures
+
+On macOS and Windows:
+
+```sh
+codesign --verify --strict --check-notarization -v pdo_4d.so
+```
+
+```powershell
+Get-AuthenticodeSignature php_pdo_4d.dll
+```
+
+## Build from source
+
+```sh
+git clone --recurse-submodules https://github.com/miyako/PDO_4D
+cd PDO_4D
+phpize
+./configure              # finds OpenSSL with pkg-config
+make && make test && sudo make install
+```
+
+`--with-pdo-4d-openssl=DIR` links the static libraries of an OpenSSL prefix, and
+`--without-pdo-4d-openssl` builds without TLS. Alpine Linux and PHP 8.1 have no
+binaries but build this way.
