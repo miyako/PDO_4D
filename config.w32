@@ -1,0 +1,25 @@
+// vim:ft=javascript
+
+ARG_ENABLE("pdo-4d", "PDO: 4D SQL server support", "no");
+
+if (PHP_PDO_4D != "no") {
+	var lib = configure_module_dirname + "\\third_party\\SQLlib_4D\\lib4d_sql";
+
+	if (!FSO.FileExists(lib + "\\fourd.h")) {
+		ERROR("third_party/SQLlib_4D is missing; run: git submodule update --init");
+	}
+	// The OpenSSL DLLs that ship with PHP itself.
+	if (CHECK_LIB("libssl.lib", "pdo_4d", PHP_PDO_4D) &&
+			CHECK_LIB("libcrypto.lib", "pdo_4d", PHP_PDO_4D) &&
+			CHECK_HEADER_ADD_INCLUDE("openssl/ssl.h", "CFLAGS_PDO_4D")) {
+		CHECK_LIB("ws2_32.lib", "pdo_4d", PHP_PDO_4D);
+		EXTENSION("pdo_4d", "pdo_4d.c", PHP_PDO_4D_SHARED,
+			"/DZEND_ENABLE_STATIC_TSRMLS_CACHE=1 /DFOURD_WITH_TLS=1 /I \"" + lib + "\"");
+		ADD_SOURCES(configure_module_dirname + "\\src",
+			"pdo_4d_driver.c pdo_4d_sql.c pdo_4d_statement.c", "pdo_4d");
+		ADD_SOURCES(lib, "base64.c communication.c fourd.c fourd_interne.c fourd_type.c sqlstate.c utils.c", "pdo_4d");
+		ADD_EXTENSION_DEP("pdo_4d", "pdo");
+	} else {
+		WARNING("pdo_4d not enabled; OpenSSL libraries and headers not found");
+	}
+}
