@@ -35,7 +35,7 @@ function try_tls(int $port, string $options): void
 		echo $db->getAttribute(PDO::FOURD_ATTR_TLS_ACTIVE) ? 'TLS ' : 'plain ',
 			$db->query('SELECT label FROM Types WHERE ID = 1')->fetchColumn(), "\n";
 	} catch (PDOException $e) {
-		echo $e->errorInfo[0], "\n";
+		echo $e->errorInfo[0], ' ', $e->errorInfo[2], "\n";
 	}
 }
 
@@ -55,12 +55,12 @@ try_tls(test_server(['replay', $recording]), 'sslmode=disabled');
 <?php
 array_map('unlink', glob(__DIR__ . '/015_tls*.{pem,cnf}', GLOB_BRACE));
 ?>
---EXPECT--
+--EXPECTF--
 sslmode=required: TLS seed
 sslmode=preferred: TLS seed
 sslmode=verify_ca;ssl_ca=015_tls_ca.pem: TLS seed
 sslmode=verify_full;ssl_ca=015_tls_ca.pem;ssl_hostname=sql.example.test: TLS seed
-sslmode=verify_full;ssl_ca=015_tls_ca.pem;ssl_hostname=other.example.test: 08001
-sslmode=verify_full;ssl_ca=missing.pem;ssl_hostname=sql.example.test: 08001
+sslmode=verify_full;ssl_ca=015_tls_ca.pem;ssl_hostname=other.example.test: 08001 %s
+sslmode=verify_full;ssl_ca=missing.pem;ssl_hostname=sql.example.test: 08001 %s
 -- a server without TLS
 sslmode=disabled: plain seed
