@@ -45,9 +45,34 @@ static size_t skip_past(const char *sql, size_t length, size_t i, const char *en
 	return found ? (size_t)(found - sql) + strlen(end) : length;
 }
 
+static bool is_word(const char *sql, size_t length, const char *word)
+{
+	return length == strlen(word) && strncasecmp(sql, word, length) == 0;
+}
+
+/* Called for each word outside of literals, names in brackets and comments. */
+static void classify(pdo_4d_scan *scan, bool first, bool *insert, const char *word, size_t length)
+{
+	if (first) {
+		*insert = is_word(word, length, "INSERT");
+		if (is_word(word, length, "START")) {
+			scan->kind = PDO_4D_START;
+		} else if (is_word(word, length, "COMMIT")) {
+			scan->kind = PDO_4D_COMMIT;
+		} else if (is_word(word, length, "ROLLBACK")) {
+			scan->kind = PDO_4D_ROLLBACK;
+		} else if (is_word(word, length, "UPDATE") || is_word(word, length, "DELETE")) {
+			scan->kind = PDO_4D_CHANGES_ROWS;
+		}
+	} else if (*insert && is_word(word, length, "SELECT")) {
+		scan->kind = PDO_4D_CHANGES_ROWS;
+	}
+}
+
 void pdo_4d_scan_sql(const char *sql, size_t length, pdo_4d_scan *scan)
 {
 	bool terminated = false; /* a ';' was seen */
+	bool first = true, insert = false;
 	size_t i = 0;
 
 	memset(scan, 0, sizeof(*scan));
@@ -112,8 +137,19 @@ void pdo_4d_scan_sql(const char *sql, size_t length, pdo_4d_scan *scan)
 				break;
 			}
 			default:
-				i++;
+				if (is_name_char(c)) {
+					size_t end = i + 1;
+
+					while (end < length && is_name_char(sql[end])) {
+						end++;
+					}
+					classify(scan, first, &insert, sql + i, end - i);
+					i = end;
+				} else {
+					i++;
+				}
 		}
+		first = false;
 	}
 }
 
@@ -130,35 +166,4 @@ void pdo_4d_scan_free(pdo_4d_scan *scan)
 		efree(scan->items);
 	}
 	memset(scan, 0, sizeof(*scan));
-}
-
-bool pdo_4d_controls_transaction(const char *sql)
-{
-	static const char *const words[] = {"START", "COMMIT", "ROLLBACK"};
-	size_t i;
-
-	while (true) {
-		if (isspace((unsigned char)*sql)) {
-			sql++;
-		} else if (sql[0] == '-' && sql[1] == '-') {
-			sql += strcspn(sql, "\r\n");
-		} else if (sql[0] == '/' && sql[1] == '*') {
-			const char *end = strstr(sql + 2, "*/");
-
-			if (!end) {
-				return false;
-			}
-			sql = end + 2;
-		} else {
-			break;
-		}
-	}
-	for (i = 0; i < sizeof(words) / sizeof(words[0]); i++) {
-		size_t length = strlen(words[i]);
-
-		if (strncasecmp(sql, words[i], length) == 0 && !is_name_char(sql[length])) {
-			return true;
-		}
-	}
-	return false;
 }
