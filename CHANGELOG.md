@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.1.0
+
+- A transaction begun with `START TRANSACTION` in SQL is protected like one begun
+  with `beginTransaction()`: a statement that fails is undone alone.
+  `inTransaction()`, `commit()` and `rollBack()` know of it as well.
+- Outside of a transaction, `UPDATE`, `DELETE` and `INSERT ... SELECT` change all
+  of their rows or none. 4D kept those changed before the error. This costs two
+  more short requests for each of these statements.
+
+What behaves differently:
+
+- `beginTransaction()` after `START TRANSACTION` in SQL throws, as a transaction
+  is active.
+- `commit()` and `rollBack()` end all nested transactions.
+- An error in a nested transaction undoes the outer one as well. Until that has
+  been rolled back, other statements are refused with SQLSTATE `25P02`.
+
 ## 1.0.2
 
 [SQLlib_4D](https://github.com/miyako/SQLlib_4D) 2.0.2:
