@@ -360,7 +360,6 @@ static bool send_statement(pdo_stmt_t *stmt, const parameter *params, bool alter
 	unsigned int bound = 0;
 	uint32_t i;
 	bool ok = true;
-	pdo_4d_guard guard;
 
 #define VALUE_OF(i) (alternates && params[i].has_alternate ? &params[i].alternate : &params[i].first)
 	for (i = 0; i < S->scan.count; i++) {
@@ -390,8 +389,8 @@ static bool send_statement(pdo_stmt_t *stmt, const parameter *params, bool alter
 		zend_string_release(sql);
 		return statement_failed(stmt, "HY000", "A parameter value is too large");
 	}
-	ok = pdo_4d_guard_begin(stmt->dbh, stmt, ZSTR_VAL(sql), &guard);
 	zend_string_release(sql);
+	ok = pdo_4d_guard_begin(stmt->dbh, stmt, S->scan.kind);
 	if (ok) {
 		S->result = fourd_exec_statement(request);
 		if (S->result) {
@@ -399,7 +398,7 @@ static bool send_statement(pdo_stmt_t *stmt, const parameter *params, bool alter
 		} else {
 			pdo_4d_server_error(stmt->dbh, stmt);
 		}
-		ok = pdo_4d_guard_end(stmt->dbh, stmt, guard, S->result != NULL);
+		ok = pdo_4d_guard_end(stmt->dbh, stmt, S->scan.kind, S->result != NULL);
 		if (!ok) {
 			close_result(S);
 		}

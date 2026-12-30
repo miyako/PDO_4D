@@ -43,12 +43,22 @@ typedef struct {
 	zend_ulong page_size;
 	zend_ulong read_timeout; /* seconds, 0 waits forever */
 	bool legacy_datetime;
+	unsigned int depth; /* transactions the application has started, one within the other */
 	bool has_work; /* a statement has succeeded in the current transaction */
+	bool undone; /* everything was rolled back; `depth` counts what is left to acknowledge */
 	zend_ulong unsettled; /* transactions that 4D may or may not have ended */
 	pdo_4d_error error;
 } pdo_4d_dbh;
 
 /* ---- pdo_4d_sql.c ---- */
+typedef enum {
+	PDO_4D_OTHER,
+	PDO_4D_START,
+	PDO_4D_COMMIT,
+	PDO_4D_ROLLBACK,
+	PDO_4D_CHANGES_ROWS /* UPDATE, DELETE and INSERT ... SELECT */
+} pdo_4d_kind;
+
 typedef struct {
 	size_t offset;
 	size_t length;
@@ -59,14 +69,13 @@ typedef struct {
 	pdo_4d_placeholder *items;
 	uint32_t count;
 	bool named;
+	pdo_4d_kind kind;
 	const char *error; /* static text, NULL when the statement is usable */
 	const char *sqlstate;
 } pdo_4d_scan;
 
 void pdo_4d_scan_sql(const char *sql, size_t length, pdo_4d_scan *scan);
 void pdo_4d_scan_free(pdo_4d_scan *scan);
-/* START, COMMIT or ROLLBACK, after any white space and comments. */
-bool pdo_4d_controls_transaction(const char *sql);
 
 /* ---- pdo_4d_driver.c ---- */
 typedef struct {
@@ -94,9 +103,8 @@ void pdo_4d_close_on_server(pdo_4d_dbh *H, FOURD_RESULT *result);
 
 /* Go around every statement; see the comment in pdo_4d_driver.c. The statement
  * must not be sent if the first fails, and has failed if the second does. */
-typedef enum { PDO_4D_GUARD_NONE, PDO_4D_GUARD_FIRST, PDO_4D_GUARD_NESTED } pdo_4d_guard;
-bool pdo_4d_guard_begin(pdo_dbh_t *dbh, pdo_stmt_t *stmt, const char *sql, pdo_4d_guard *guard);
-bool pdo_4d_guard_end(pdo_dbh_t *dbh, pdo_stmt_t *stmt, pdo_4d_guard guard, bool ok);
+bool pdo_4d_guard_begin(pdo_dbh_t *dbh, pdo_stmt_t *stmt, pdo_4d_kind kind);
+bool pdo_4d_guard_end(pdo_dbh_t *dbh, pdo_stmt_t *stmt, pdo_4d_kind kind, bool ok);
 
 bool pdo_4d_charset_is_utf8(const char *charset);
 bool pdo_4d_charset_check(const char *charset);

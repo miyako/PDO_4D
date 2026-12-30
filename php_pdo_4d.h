@@ -9,7 +9,7 @@
 
 #include "php.h"
 
-#define PHP_PDO_4D_VERSION "1.0.2"
+#define PHP_PDO_4D_VERSION "1.1.0"
 
 extern zend_module_entry pdo_4d_module_entry;
 #define phpext_pdo_4d_ptr &pdo_4d_module_entry
