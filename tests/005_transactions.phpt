@@ -8,7 +8,7 @@ pdo_4d
 require __DIR__ . '/helper.inc';
 $db = test_connect();
 test_table($db, 'T_TXN', 'id INT32');
-/* 4D cannot roll back the first record a table ever had: it stays, unreadable */
+/* 4D cannot read a table whose first record ever was read and then rolled back */
 $db->exec('INSERT INTO T_TXN (id) VALUES (0)');
 $ids = fn () => implode(',', $db->query('SELECT id FROM T_TXN ORDER BY id')->fetchAll(PDO::FETCH_COLUMN));
 var_dump($db->beginTransaction(), $db->inTransaction());

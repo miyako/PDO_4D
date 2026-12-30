@@ -125,8 +125,9 @@ first. Use `bindValue()` with `PDO::PARAM_LOB` for binary data, and with
 - One statement at a time. `lastInsertId()` is not available, as 4D has no
   equivalent.
 - `rowCount()` works for SELECT as well.
-- Rolling back the very first record a table ever had leaves that table
-  unreadable (seen in 4D 21.2; an error of 4D, not of the driver).
+- If the first record a table ever had is read inside the transaction that
+  added it, and then rolled back, 4D 21 cannot read the table (error 1220)
+  until another record is added. This is an error of 4D, not of the driver.
 
 ## Transactions
 
