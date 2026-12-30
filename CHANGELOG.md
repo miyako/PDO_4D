@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.2
+
+[SQLlib_4D](https://github.com/miyako/SQLlib_4D) 2.0.2:
+
+- On macOS and Linux, connecting could corrupt memory when the PHP process had
+  1024 or more files open.
+- On Windows a refused connection is reported at once, not after the connect
+  timeout.
+
 ## 1.0.1
 
 **Update if you use transactions.** With 1.0.0 data could be stored for good
