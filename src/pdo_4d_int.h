@@ -56,7 +56,7 @@ typedef enum {
 	PDO_4D_START,
 	PDO_4D_COMMIT,
 	PDO_4D_ROLLBACK,
-	PDO_4D_CHANGES_ROWS /* UPDATE, DELETE and INSERT ... SELECT */
+	PDO_4D_CHANGES_ROWS /* UPDATE, DELETE, and INSERT of more than one row */
 } pdo_4d_kind;
 
 typedef struct {

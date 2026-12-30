@@ -73,6 +73,7 @@ void pdo_4d_scan_sql(const char *sql, size_t length, pdo_4d_scan *scan)
 {
 	bool terminated = false; /* a ';' was seen */
 	bool first = true, insert = false;
+	int depth = 0; /* of parentheses */
 	size_t i = 0;
 
 	memset(scan, 0, sizeof(*scan));
@@ -136,6 +137,20 @@ void pdo_4d_scan_sql(const char *sql, size_t length, pdo_4d_scan *scan)
 				i = end;
 				break;
 			}
+			case '(':
+				depth++;
+				i++;
+				break;
+			case ')':
+				depth--;
+				i++;
+				break;
+			case ',':
+				if (insert && depth == 0) { /* VALUES (...), (...) */
+					scan->kind = PDO_4D_CHANGES_ROWS;
+				}
+				i++;
+				break;
 			default:
 				if (is_name_char(c)) {
 					size_t end = i + 1;

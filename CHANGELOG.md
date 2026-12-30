@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.1
+
+- Outside of a transaction, an `INSERT` with several rows, `VALUES (1), (2)`,
+  adds all of them or none, too. 1.1.0 left those before the error.
+
 ## 1.1.0
 
 - A transaction begun with `START TRANSACTION` in SQL is protected like one begun

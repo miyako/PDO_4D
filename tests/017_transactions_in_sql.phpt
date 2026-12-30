@@ -116,6 +116,16 @@ $add(5);
 test_attempt(fn () => $db->exec('UPDATE T_SQL SET v = 100 / n'));
 $db->commit();
 var_dump($values(), $ids());
+
+echo "-- INSERT with several rows\n";
+$db->exec('DELETE FROM T_COPY');
+$db->exec('INSERT INTO T_COPY (id) VALUES (20)');
+$copied = fn () => $column('SELECT id FROM T_COPY ORDER BY id');
+test_attempt(fn () => $db->exec('INSERT INTO T_COPY (id) VALUES (21), (20)'));
+var_dump($copied());
+$insert = $db->prepare('INSERT INTO T_COPY (id) VALUES (?), (?), (?)');
+test_attempt(fn () => $insert->execute([22, 23, 20]));
+var_dump($copied(), $insert->execute([24, 25, 26]), $insert->rowCount(), $copied());
 $db->exec('DROP TABLE T_COPY');
 $db->exec('DROP TABLE T_SQL');
 ?>
@@ -198,3 +208,11 @@ bool(false)
 22012 1113 Failed to execute statement. (division by zero)
 string(8) "8,9,9,9,"
 string(9) "1,2,3,4,5"
+-- INSERT with several rows
+HY000 1193 Failed to execute statement.
+string(2) "20"
+HY000 1193 Failed to execute statement.
+string(2) "20"
+bool(true)
+int(3)
+string(11) "20,24,25,26"

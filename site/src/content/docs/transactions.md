@@ -37,12 +37,19 @@ nothing is stored by accident. `commit()` and `rollBack()` end all of them.
 
 ## Outside a transaction
 
-An `UPDATE`, `DELETE` or `INSERT ... SELECT` changes all of its rows or, if it
-fails, none. By itself 4D keeps the rows it had changed before the error (seen
+An `UPDATE`, a `DELETE` or an `INSERT` of several rows changes all of them or, if
+it fails, none. By itself 4D keeps the rows it had changed before the error (seen
 in 4D 21.2), so the driver puts a transaction around these statements. That
 costs two more short requests, about a millisecond on the same computer. (Up to
-1.0.2 the driver left such rows changed.)
+1.0.2 the driver left such rows changed, and 1.1.0 did for `VALUES (1), (2)`.)
 
 4D's own setting *SQL auto-commit* (`SQL Autocommit`) has a similar effect for
 all SQL clients. You do not need it for PDO_4D, and it does not change what
 happens inside a transaction. It is not `PDO::ATTR_AUTOCOMMIT` either.
+
+## Keys that were refused
+
+When an insert fails on a duplicate key inside a transaction, 4D 21.2 can go on
+refusing that key, even after the row that has it is deleted. This is an error
+of 4D. It applies to inserts of several rows as well, as the driver puts these
+in a transaction. If you can, check for the key first.
